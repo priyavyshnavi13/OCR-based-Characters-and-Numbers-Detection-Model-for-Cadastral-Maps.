@@ -1,0 +1,66 @@
+# ✅ Install dependencies
+!pip install -q easyocr opencv-python matplotlib
+
+# ✅ Upload map image
+from google.colab import files
+import cv2
+import matplotlib.pyplot as plt
+import easyocr
+import pandas as pd
+import re
+
+print("📤 Upload the map image:")
+uploaded = files.upload()
+image_path = list(uploaded.keys())[0]
+
+# ✅ Load image
+image = cv2.imread(image_path)
+
+# ✅ Initialize OCR reader
+reader = easyocr.Reader(['en'])
+results = reader.readtext(image_path)
+
+# ✅ Annotate image
+for (bbox, text, prob) in results:
+    (top_left, top_right, bottom_right, bottom_left) = bbox
+    top_left = tuple(map(int, top_left))
+    bottom_right = tuple(map(int, bottom_right))
+
+    cv2.rectangle(image, top_left, bottom_right, (0, 255, 0), 2)
+    cv2.putText(image, text, (top_left[0], top_left[1] - 10),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 0, 0), 2)
+
+# ✅ Show annotated image
+plt.figure(figsize=(18, 12))
+plt.imshow(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+plt.axis('off')
+plt.title("📌 Annotated OCR Result")
+plt.show()
+
+# ✅ Save the annotated image
+annotated_path = "/content/ocr_annotated_image.jpg"
+cv2.imwrite(annotated_path, image)
+files.download(annotated_path)
+
+# ✅ Extract words and numbers (merged into single row, comma-separated)
+all_words = []
+all_numbers = []
+
+for (_, text, _) in results:
+    text = text.strip()
+    if not text:
+        continue
+    words = re.findall(r'[A-Za-z]+', text)
+    numbers = re.findall(r'\d+', text)
+    all_words.extend(words)
+    all_numbers.extend(numbers)
+
+char_string = ", ".join(all_words)
+num_string = ", ".join(all_numbers)
+
+df = pd.DataFrame([{'Characters': char_string, 'Numbers': num_string}])
+
+# ✅ Save CSV
+csv_path = "/content/characters_and_numbers.csv"
+df.to_csv(csv_path, index=False)
+files.download(csv_path)
